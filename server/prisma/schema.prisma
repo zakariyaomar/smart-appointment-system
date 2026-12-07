@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  EMPLOYEE
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  REFUNDED
+  FAILED
+}
+
+enum PaymentProvider {
+  STRIPE
+  MPESA
+}
+
+// Profile row linked to a Supabase Auth user via authId.
+model User {
+  id           String        @id @default(uuid())
+  authId       String        @unique
+  email        String        @unique
+  name         String
+  phone        String?
+  role         Role          @default(CUSTOMER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  employee     Employee?
+  appointments Appointment[] @relation("CustomerAppointments")
+}
+
+model Service {
+  id              String            @id @default(uuid())
+  name            String
+  description     String?
+  durationMinutes Int
+  priceCents      Int
+  depositCents    Int               @default(0)
+  active          Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  employees       EmployeeService[]
+  appointments    Appointment[]
+}
+
+model Employee {
+  id           String            @id @default(uuid())
+  userId       String            @unique
+  user         User              @relation(fields: [userId], references: [id])
+  title        String?
+  active       Boolean           @default(true)
+  services     EmployeeService[]
+  workingHours WorkingHours[]
+  timeOff      TimeOff[]
+  appointments Appointment[]
+}
+
+model EmployeeService {
+  employeeId String
+  serviceId  String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, serviceId])
+}
+
+// Weekly recurring availability. dayOfWeek: 0 = Sunday ... 6 = Saturday. Times are "HH:mm".
+model WorkingHours {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+
+  @@index([employeeId, dayOfWeek])
+}
+
+model TimeOff {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  startsAt   DateTime
+  endsAt     DateTime
+  reason     String?
+
+  @@index([employeeId, startsAt])
+}
+
+model Appointment {
+  id         String            @id @default(uuid())
+  customerId String
+  customer   User              @relation("CustomerAppointments", fields: [customerId], references: [id])
+  employeeId String
+  employee   Employee          @relation(fields: [employeeId], references: [id])
+  serviceId  String
+  service    Service           @relation(fields: [serviceId], references: [id])
+  startsAt   DateTime
+  endsAt     DateTime
+  status     AppointmentStatus @default(PENDING)
+  notes      String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  payments   Payment[]
+
+  @@index([employeeId, startsAt, endsAt])
+  @@index([customerId])
+}
+
+model Payment {
+  id            String          @id @default(uuid())
+  appointmentId String
+  appointment   Appointment     @relation(fields: [appointmentId], references: [id])
+  provider      PaymentProvider
+  amountCents   Int
+  currency      String          @default("USD")
+  status        PaymentStatus   @default(PENDING)
+  providerRef   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
