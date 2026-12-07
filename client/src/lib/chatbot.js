@@ -1,5 +1,6 @@
 // Rule-based helpers: instant emergency warnings, specialty hints and an offline fallback.
 // Answers normally come from the AI endpoint (see askAI).
+import { apiFetch } from './api'
 const DISCLAIMER = 'This is general information, not a medical diagnosis.'
 
 const emergency = /(chest pain|can'?t breathe|cannot breathe|difficulty breathing|trouble breathing|unconscious|severe bleeding|stroke|suicid)/i
@@ -25,13 +26,7 @@ export function detectSpecialty(text) {
 
 // Asks the server, which forwards to OpenAI or Anthropic. Keys never reach the browser.
 export async function askAI(messages) {
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
-  })
-  if (!res.ok) throw new Error(`Chat request failed (${res.status})`)
-  return res.json()
+  return apiFetch('/api/chat', { method: 'POST', body: { messages } })
 }
 
 // Offline fallback used when the AI service is unavailable

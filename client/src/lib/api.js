@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
+// Empty in development (the Vite proxy handles /api). In production set VITE_API_URL to the backend address.
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+
 export async function apiFetch(path, { token, method = 'GET', body } = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
